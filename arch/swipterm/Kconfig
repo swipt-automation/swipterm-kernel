@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config SWIPTERM
+	def_bool y
+	select ARCH_HAS_CURRENT_STACK_POINTER
+	select ARCH_HAS_MEMBARRIER_SYNC_CORE
+	select ARCH_HAS_PTE_SPECIAL
+	select ARCH_HAS_STRNCPY_FROM_USER
+	select ARCH_HAS_STRNLEN_USER
+	select ARCH_HAS_SYSCALL_WRAPPER
+	select ARCH_HAVE_NMI_SAFE_CMPXCHG
+	select ARCH_INLINE_SPIN_LOCK if !PREEMPTION
+	select ARCH_INLINE_SPIN_UNLOCK if !PREEMPTION
+	select ARCH_STACKWALK
+	select ARCH_SUPPORTS_ATOMIC_RMW
+	select ARCH_SUPPORTS_PER_VMA_LOCK
+	select ARCH_USE_CMPXCHG_LOCKREF
+	select ARCH_USE_QUEUED_RWLOCKS
+	select ARCH_USE_QUEUED_SPINLOCKS
+	select ARCH_WANT_DEFAULT_TOPDOWN_MMAP_LAYOUT
+	select ARCH_WANT_FRAME_POINTERS
+	select ARCH_WANTS_NO_INSTR
+	select ARM_AMBA
+	select CLONE_BACKWARDS
+	select COMMON_CLK
+	select GENERIC_CPU_DEVICES
+	select GENERIC_GETTIMEOFDAY
+	select GENERIC_IRQ_SHOW
+	select GENERIC_IRQ_SHOW_LEVEL
+	select GENERIC_SMP_IDLE_THREAD
+	select GENERIC_TIME_VSYSCALL
+	select HAS_IOMEM
+	select HAVE_ARCH_AUDITSYSCALL
+	select HAVE_ARCH_MMAP_RND_BITS
+	select HAVE_ARCH_SECCOMP_FILTER
+	select HAVE_ARCH_THREAD_STRUCT_WHITELIST
+	select HAVE_ARCH_TRACEHOOK
+	select HAVE_GENERIC_VDSO
+	select HAVE_IRQ_EXIT_ON_IRQ_STACK
+	select HAVE_PAGE_SIZE_16KB
+	select HAVE_REGS_AND_STACK_ACCESS_API
+	select HAVE_RSEQ
+	select HAVE_SOFTIRQ_ON_OWN_STACK
+	select HAVE_SYSCALL_TRACEPOINTS
+	select IRQ_DOMAIN
+	select IRQ_FORCED_THREADING
+	select LOCK_MM_AND_FIND_VMA
+	select OF
+	select OF_EARLY_FLATTREE
+	select SPARSE_IRQ
+	select SYSCTL_EXCEPTION_TRACE
+	select THREAD_INFO_IN_TASK
+	select TRACE_IRQFLAGS_SUPPORT
+	select VDSO_GETRANDOM
+
+config 64BIT
+	def_bool y
+
+config MMU
+	def_bool y
+
+config SMP
+	def_bool y
+
+config NR_CPUS
+	int
+	default 8
+
+config PGTABLE_LEVELS
+	int
+	default 3
+
+config ARCH_MMAP_RND_BITS_MIN
+	default 16
+
+config ARCH_MMAP_RND_BITS_MAX
+	default 31
+
+config GENERIC_BUG
+	def_bool y
+	depends on BUG
+
+config GENERIC_CALIBRATE_DELAY
+	def_bool y
+
+config GENERIC_CSUM
+	def_bool y
+
+config GENERIC_HWEIGHT
+	def_bool y
+
+config NO_IOPORT_MAP
+	def_bool y
+
+config LOCKDEP_SUPPORT
+	def_bool y
+
+config STACKTRACE_SUPPORT
+	def_bool y
+
+config ARCH_FLATMEM_ENABLE
+	def_bool y
+
+source "kernel/Kconfig.hz"
