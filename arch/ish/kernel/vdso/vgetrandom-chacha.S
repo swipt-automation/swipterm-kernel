@@ -2,7 +2,13 @@
 
 #include <linux/linkage.h>
 #include <asm/cache.h>
-#include <asm/assembler.h>
+
+	.macro	mov_q, reg, val
+	movz	\reg, :abs_g3:\val
+	movk	\reg, :abs_g2_nc:\val
+	movk	\reg, :abs_g1_nc:\val
+	movk	\reg, :abs_g0_nc:\val
+	.endm
 
 	.text
 
@@ -169,4 +175,3 @@ SYM_FUNC_START(__arch_chacha20_blocks_nostack)
 	ret
 SYM_FUNC_END(__arch_chacha20_blocks_nostack)
 
-emit_aarch64_feature_1_and
