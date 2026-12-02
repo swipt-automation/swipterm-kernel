@@ -13,7 +13,6 @@
  */
 
 #include <linux/linkage.h>
-#include <asm/assembler.h>
 #include <asm/unistd.h>
 
 	.text
@@ -76,5 +75,3 @@ SYM_CODE_START(__kernel_rt_sigreturn)
 //	PLEASE DO NOT MODIFY
 //	.cfi_endproc
 SYM_CODE_END(__kernel_rt_sigreturn)
-
-emit_aarch64_feature_1_and

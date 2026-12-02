@@ -1,21 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-/*
- * AArch64-specific system calls implementation
- *
- * Copyright (C) 2012 ARM Ltd.
- * Author: Catalin Marinas <catalin.marinas@arm.com>
- */
-
-#include <linux/compiler.h>
-#include <linux/errno.h>
-#include <linux/fs.h>
 #include <linux/mm.h>
-#include <linux/export.h>
-#include <linux/sched.h>
-#include <linux/slab.h>
+#include <linux/personality.h>
 #include <linux/syscalls.h>
 
-#include <asm/cpufeature.h>
 #include <asm/syscall.h>
 
 SYSCALL_DEFINE6(mmap, unsigned long, addr, unsigned long, len,
@@ -30,8 +17,7 @@ SYSCALL_DEFINE6(mmap, unsigned long, addr, unsigned long, len,
 
 SYSCALL_DEFINE1(arm64_personality, unsigned int, personality)
 {
-	if (personality(personality) == PER_LINUX32 &&
-		!system_supports_32bit_el0())
+	if (personality(personality) == PER_LINUX32)
 		return -EINVAL;
 	return ksys_personality(personality);
 }
@@ -43,9 +29,6 @@ asmlinkage long __arm64_sys_ni_syscall(const struct pt_regs *__unused)
 	return sys_ni_syscall();
 }
 
-/*
- * Wrappers to pass the pt_regs argument.
- */
 #define __arm64_sys_personality		__arm64_sys_arm64_personality
 
 #define __SYSCALL_WITH_COMPAT(nr, native, compat)  __SYSCALL(nr, native)

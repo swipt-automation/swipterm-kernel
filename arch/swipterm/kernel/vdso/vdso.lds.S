@@ -15,7 +15,7 @@
 #include <asm-generic/vmlinux.lds.h>
 #include <vdso/datapage.h>
 
-OUTPUT_FORMAT("elf64-littleaarch64", "elf64-bigaarch64", "elf64-littleaarch64")
+OUTPUT_FORMAT("elf64-littleaarch64")
 OUTPUT_ARCH(aarch64)
 
 SECTIONS
@@ -51,11 +51,6 @@ SECTIONS
 	PROVIDE (__etext = .);
 	PROVIDE (_etext = .);
 	PROVIDE (etext = .);
-
-	. = ALIGN(4);
-	.altinstructions : {
-		*(.altinstructions)
-	}
 
 	.dynamic	: { *(.dynamic) }		:text	:dynamic
 
