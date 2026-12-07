@@ -1679,6 +1679,11 @@ void exec_mm_release(struct task_struct *tsk, struct mm_struct *mm)
 	mm_release(tsk, mm);
 }
 
+#ifndef arch_dup_mm_lock
+#define arch_dup_mm_lock(oldmm)		do { } while (0)
+#define arch_dup_mm_unlock(oldmm)	do { } while (0)
+#endif
+
 /**
  * dup_mm() - duplicates an existing mm structure
  * @tsk: the task_struct with which the new mm will be associated.
@@ -1700,7 +1705,9 @@ static struct mm_struct *dup_mm(struct task_struct *tsk,
 		goto fail_nomem;
 
 	uprobe_start_dup_mmap();
+	arch_dup_mm_lock(oldmm);
 	if (mmap_write_lock_killable(oldmm)) {
+		arch_dup_mm_unlock(oldmm);
 		free_mm(mm);
 		goto fail_uprobe;
 	}
@@ -1709,10 +1716,12 @@ static struct mm_struct *dup_mm(struct task_struct *tsk,
 
 	if (!mm_init(mm, tsk, mm->user_ns)) {
 		mmap_write_unlock(oldmm);
+		arch_dup_mm_unlock(oldmm);
 		goto fail_uprobe;
 	}
 
 	err = dup_mmap(mm, oldmm);
+	arch_dup_mm_unlock(oldmm);
 	if (err)
 		goto free_pt;
 	uprobe_end_dup_mmap();

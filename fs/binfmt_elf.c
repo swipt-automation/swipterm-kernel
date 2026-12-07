@@ -84,10 +84,22 @@ static int elf_core_dump(struct coredump_params *cprm);
 #define elf_core_dump	NULL
 #endif
 
+#ifndef ELF_MIN_ALIGN
 #if ELF_EXEC_PAGESIZE > PAGE_SIZE
 #define ELF_MIN_ALIGN	ELF_EXEC_PAGESIZE
 #else
 #define ELF_MIN_ALIGN	PAGE_SIZE
+#endif
+#endif
+
+#ifndef ELF_AT_PAGESZ
+#define ELF_AT_PAGESZ	ELF_EXEC_PAGESIZE
+#endif
+
+#ifndef elf_vm_mmap
+#define elf_vm_mmap	vm_mmap
+#define elf_vm_munmap	vm_munmap
+#define elf_vm_brk_flags vm_brk_flags
 #endif
 
 #ifndef ELF_CORE_EFLAGS
@@ -239,7 +251,7 @@ create_elf_tables(struct linux_binprm *bprm, const struct elfhdr *exec,
 	ARCH_DLINFO;
 #endif
 	NEW_AUX_ENT(AT_HWCAP, ELF_HWCAP);
-	NEW_AUX_ENT(AT_PAGESZ, ELF_EXEC_PAGESIZE);
+	NEW_AUX_ENT(AT_PAGESZ, ELF_AT_PAGESZ);
 	NEW_AUX_ENT(AT_CLKTCK, CLOCKS_PER_SEC);
 	NEW_AUX_ENT(AT_PHDR, phdr_addr);
 	NEW_AUX_ENT(AT_PHENT, sizeof(struct elf_phdr));
@@ -378,11 +390,11 @@ static unsigned long elf_map(struct file *filep, unsigned long addr,
 	*/
 	if (total_size) {
 		total_size = ELF_PAGEALIGN(total_size);
-		map_addr = vm_mmap(filep, addr, total_size, prot, type, off);
+		map_addr = elf_vm_mmap(filep, addr, total_size, prot, type, off);
 		if (!BAD_ADDR(map_addr))
-			vm_munmap(map_addr+size, total_size-size);
+			elf_vm_munmap(map_addr+size, total_size-size);
 	} else
-		map_addr = vm_mmap(filep, addr, size, prot, type, off);
+		map_addr = elf_vm_mmap(filep, addr, size, prot, type, off);
 
 	if ((type & MAP_FIXED_NOREPLACE) &&
 	    PTR_ERR((void *)map_addr) == -EEXIST)
@@ -437,7 +449,7 @@ static unsigned long elf_load(struct file *filep, unsigned long addr,
 		zero_start = ELF_PAGEALIGN(zero_start);
 		zero_end = ELF_PAGEALIGN(zero_end);
 
-		error = vm_brk_flags(zero_start, zero_end - zero_start,
+		error = elf_vm_brk_flags(zero_start, zero_end - zero_start,
 				     prot & PROT_EXEC ? VM_EXEC : 0);
 		if (error)
 			map_addr = error;
@@ -491,7 +503,7 @@ static unsigned long maximum_alignment(struct elf_phdr *cmds, int nr)
 	}
 
 	/* ensure we align to at least one page */
-	return ELF_PAGEALIGN(alignment);
+	return ELF_PAGEALIGN(max(alignment, PAGE_SIZE));
 }
 
 /**
@@ -1001,6 +1013,12 @@ out_free_interp:
 	/* Do this immediately, since STACK_TOP as used in setup_arg_pages
 	   may depend on the personality.  */
 	SET_PERSONALITY2(*elf_ex, &arch_state);
+#ifdef arch_elf_setup_page_compat
+	retval = arch_elf_setup_page_compat(elf_ex, elf_phdata, interp_elf_ex,
+					    interp_elf_phdata);
+	if (retval)
+		goto out_free_dentry;
+#endif
 	if (elf_read_implies_exec(*elf_ex, executable_stack))
 		current->personality |= READ_IMPLIES_EXEC;
 
@@ -1153,7 +1171,7 @@ out_free_interp:
 							 PTR_ERR((void*)load_bias) : -EINVAL;
 						goto out_free_dentry;
 					}
-					vm_munmap(load_bias, total_size);
+					elf_vm_munmap(load_bias, total_size);
 					/* Adjust alignment as requested. */
 					if (alignment)
 						load_bias &= ~(alignment - 1);
@@ -1312,7 +1330,7 @@ out_free_interp:
 		/* This counts as moving the brk, so let brk(2) know. */
 		brk_moved = true;
 	}
-	mm->start_brk = mm->brk = ELF_PAGEALIGN(elf_brk);
+	mm->start_brk = mm->brk = PAGE_ALIGN(ELF_PAGEALIGN(elf_brk));
 
 	if ((current->flags & PF_RANDOMIZE) && snapshot_randomize_va_space > 1) {
 		/*
