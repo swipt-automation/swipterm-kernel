@@ -173,6 +173,10 @@ static inline bool arch_memory_deny_write_exec_supported(void)
 #define arch_memory_deny_write_exec_supported arch_memory_deny_write_exec_supported
 #endif
 
+#ifndef arch_map_deny_write_exec_exempt
+#define arch_map_deny_write_exec_exempt()	false
+#endif
+
 /*
  * Denies creating a writable executable mapping or gaining executable permissions.
  *
@@ -204,6 +208,10 @@ static inline bool map_deny_write_exec(unsigned long old, unsigned long new)
 {
 	/* If MDWE is disabled, we have nothing to deny. */
 	if (!test_bit(MMF_HAS_MDWE, &current->mm->flags))
+		return false;
+
+	/* The architecture already applied MDWE to the request. */
+	if (arch_map_deny_write_exec_exempt())
 		return false;
 
 	/* If the new VMA is not executable, we have nothing to deny. */

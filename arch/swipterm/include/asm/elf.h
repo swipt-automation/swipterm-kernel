@@ -51,6 +51,28 @@ do {									\
 	NEW_AUX_ENT(AT_MINSIGSTKSZ, signal_minsigstksz);		\
 } while (0)
 
+/* A page_compat mm loads segments and reports AT_PAGESZ at 4K granularity. */
+struct file;
+unsigned long swipterm_elf_min_align(void);
+unsigned long swipterm_elf_vm_mmap(struct file *file, unsigned long addr,
+				   unsigned long len, unsigned long prot,
+				   unsigned long flags, unsigned long off);
+int swipterm_elf_vm_munmap(unsigned long addr, size_t len);
+int __must_check swipterm_elf_vm_brk_flags(unsigned long addr,
+					   unsigned long len,
+					   unsigned long flags);
+int swipterm_elf_setup_page_compat(struct elf64_hdr *ex,
+				   struct elf64_phdr *phdr,
+				   struct elf64_hdr *interp_ex,
+				   struct elf64_phdr *interp_phdr);
+
+#define ELF_MIN_ALIGN			swipterm_elf_min_align()
+#define ELF_AT_PAGESZ			ELF_MIN_ALIGN
+#define elf_vm_mmap			swipterm_elf_vm_mmap
+#define elf_vm_munmap			swipterm_elf_vm_munmap
+#define elf_vm_brk_flags		swipterm_elf_vm_brk_flags
+#define arch_elf_setup_page_compat	swipterm_elf_setup_page_compat
+
 #define ARCH_HAS_SETUP_ADDITIONAL_PAGES
 struct linux_binprm;
 int arch_setup_additional_pages(struct linux_binprm *bprm, int uses_interp);

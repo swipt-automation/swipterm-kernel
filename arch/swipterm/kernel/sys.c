@@ -3,12 +3,18 @@
 #include <linux/personality.h>
 #include <linux/syscalls.h>
 
+#include <asm/page_compat.h>
 #include <asm/syscall.h>
 
 SYSCALL_DEFINE6(mmap, unsigned long, addr, unsigned long, len,
 		unsigned long, prot, unsigned long, flags,
 		unsigned long, fd, unsigned long, off)
 {
+	struct swipterm_page_compat *pc = current->mm->context.page_compat;
+
+	if (unlikely(pc))
+		return swipterm_page_compat_mmap(pc, addr, len, prot, flags, fd,
+						 off);
 	if (offset_in_page(off) != 0)
 		return -EINVAL;
 
@@ -30,6 +36,14 @@ asmlinkage long __arm64_sys_ni_syscall(const struct pt_regs *__unused)
 }
 
 #define __arm64_sys_personality		__arm64_sys_arm64_personality
+#define __arm64_sys_brk			__arm64_sys_swipterm_brk
+#define __arm64_sys_munmap		__arm64_sys_swipterm_munmap
+#define __arm64_sys_mprotect		__arm64_sys_swipterm_mprotect
+#define __arm64_sys_madvise		__arm64_sys_swipterm_madvise
+#define __arm64_sys_mremap		__arm64_sys_swipterm_mremap
+#define __arm64_sys_mincore		__arm64_sys_swipterm_mincore
+#define __arm64_sys_msync		__arm64_sys_swipterm_msync
+#define __arm64_sys_prctl		__arm64_sys_swipterm_prctl
 
 #define __SYSCALL_WITH_COMPAT(nr, native, compat)  __SYSCALL(nr, native)
 

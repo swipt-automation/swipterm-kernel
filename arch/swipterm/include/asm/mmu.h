@@ -8,6 +8,8 @@ typedef struct {
 	u64		ctx_id;
 	atomic64_t	tlb_gen;
 	void		*vdso;
+	struct swipterm_page_compat *page_compat;
+	bool		force_page_compat;
 } mm_context_t;
 
 #endif
