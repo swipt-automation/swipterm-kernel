@@ -78,8 +78,8 @@
 			     __attribute__((aligned(sizeof(Elf##size##_Word)))); \
 	} _ELFNOTE_PASTE(_note_, unique)				\
 		__used							\
-		__attribute__((section(".note." name),			\
-			       aligned(sizeof(Elf##size##_Word)),	\
+		__section_elf_macho(".note." name, "__DATA,__notes")	\
+		__attribute__((aligned(sizeof(Elf##size##_Word)),	\
 			       unused)) = {				\
 		{							\
 			sizeof(name),					\

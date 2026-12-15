@@ -1070,6 +1070,7 @@ KBUILD_AFLAGS   += $(KAFLAGS)
 KBUILD_CFLAGS   += $(KCFLAGS)
 KBUILD_RUSTFLAGS += $(KRUSTFLAGS)
 
+ifndef CONFIG_MACHO
 KBUILD_LDFLAGS_MODULE += --build-id=sha1
 LDFLAGS_vmlinux += --build-id=sha1
 
@@ -1080,6 +1081,7 @@ endif
 
 ifeq ($(CONFIG_STRIP_ASM_SYMS),y)
 LDFLAGS_vmlinux	+= -X
+endif
 endif
 
 ifeq ($(CONFIG_RELR),y)
@@ -1166,7 +1168,15 @@ KBUILD_VMLINUX_LIBS := $(patsubst %/,%/lib.a, $(libs-y))
 endif
 
 export KBUILD_VMLINUX_LIBS
+ifdef CONFIG_MACHO
+# Mach-O has no linker scripts. Sections are laid out in the order they first appear, set by the object of
+# vmlinux.lds.S that is linked first; sections.o defines the symbols a linker script would from the section bounds
+# of the final program.
+export KBUILD_LDS          := arch/$(SRCARCH)/kernel/vmlinux.lds.o
+export KBUILD_VMLINUX_SECTIONS := arch/$(SRCARCH)/kernel/sections.o
+else
 export KBUILD_LDS          := arch/$(SRCARCH)/kernel/vmlinux.lds
+endif
 
 ifdef CONFIG_TRIM_UNUSED_KSYMS
 # For the kernel to actually contain only the needed exported symbols,
@@ -1174,12 +1184,16 @@ ifdef CONFIG_TRIM_UNUSED_KSYMS
 KBUILD_MODULES := 1
 endif
 
-# '$(AR) mPi' needs 'T' to workaround the bug of llvm-ar <= 14
 quiet_cmd_ar_vmlinux.a = AR      $@
+ifdef CONFIG_MACHO
+      cmd_ar_vmlinux.a = cat $(KBUILD_VMLINUX_OBJS) > $@
+else
+# '$(AR) mPi' needs 'T' to workaround the bug of llvm-ar <= 14
       cmd_ar_vmlinux.a = \
 	rm -f $@; \
 	$(AR) cDPrST $@ $(KBUILD_VMLINUX_OBJS); \
 	$(AR) mPiT $$($(AR) t $@ | sed -n 1p) $@ $$($(AR) t $@ | grep -F -f $(srctree)/scripts/head-object-list.txt)
+endif
 
 targets += vmlinux.a
 vmlinux.a: $(KBUILD_VMLINUX_OBJS) scripts/head-object-list.txt FORCE
@@ -1205,12 +1219,12 @@ PHONY += vmlinux
 #  vmlinux: private export LDFLAGS_vmlinux := $(LDFLAGS_vmlinux)
 vmlinux: private _LDFLAGS_vmlinux := $(LDFLAGS_vmlinux)
 vmlinux: export LDFLAGS_vmlinux = $(_LDFLAGS_vmlinux)
-vmlinux: vmlinux.o $(KBUILD_LDS) modpost
+vmlinux: vmlinux.o $(KBUILD_LDS) $(KBUILD_VMLINUX_SECTIONS) modpost
 	$(Q)$(MAKE) -f $(srctree)/scripts/Makefile.vmlinux
 
 # The actual objects are generated when descending,
 # make sure no implicit rule kicks in
-$(sort $(KBUILD_LDS) $(KBUILD_VMLINUX_OBJS) $(KBUILD_VMLINUX_LIBS)): . ;
+$(sort $(KBUILD_LDS) $(KBUILD_VMLINUX_SECTIONS) $(KBUILD_VMLINUX_OBJS) $(KBUILD_VMLINUX_LIBS)): . ;
 
 ifeq ($(origin KERNELRELEASE),file)
 filechk_kernel.release = $(srctree)/scripts/setlocalversion $(srctree)
@@ -1242,7 +1256,9 @@ archprepare: outputmakefile archheaders archscripts scripts include/config/kerne
 	include/generated/compile.h include/generated/autoconf.h remove-stale-files
 
 prepare0: archprepare
+ifndef CONFIG_MACHO
 	$(Q)$(MAKE) $(build)=scripts/mod
+endif
 	$(Q)$(MAKE) $(build)=. prepare
 
 # All the preparing..
@@ -1932,7 +1948,9 @@ endif # CONFIG_MODULES
 PHONY += modpost
 modpost: $(if $(single-build),, $(if $(KBUILD_BUILTIN), vmlinux.o)) \
 	 $(if $(KBUILD_MODULES), modules_check)
+ifndef CONFIG_MACHO
 	$(Q)$(MAKE) -f $(srctree)/scripts/Makefile.modpost
+endif
 
 # Single targets
 # ---------------------------------------------------------------------------

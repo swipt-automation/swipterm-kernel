@@ -59,6 +59,12 @@ vmlinux_link()
 	# skip output file argument
 	shift
 
+	if is_enabled CONFIG_MACHO; then
+		${LD} -r ${KBUILD_LDFLAGS} ${LDFLAGS_vmlinux} -o ${output} \
+			${objtree}/${KBUILD_LDS} vmlinux.o init/version-timestamp.o ${kallsymso}
+		return
+	fi
+
 	if is_enabled CONFIG_LTO_CLANG || is_enabled CONFIG_X86_KERNEL_IBT; then
 		# Use vmlinux.o instead of performing the slow LTO link again.
 		objs=vmlinux.o
@@ -176,12 +182,53 @@ sysmap_and_kallsyms()
 	kallsyms_sysmap=${1}.syms
 }
 
+# Print the symbols of the Mach-O object ${1} like nm -n prints those of an ELF image: named as in C, typed by their
+# section, and including the symbols that sections.o derives from the bounds of the sections.
+macho_nm()
+{
+	{
+		otool -l "${1}"
+		echo ALIASES
+		${NM} -m "${objtree}/${KBUILD_VMLINUX_SECTIONS}"
+		echo SYMBOLS
+		${NM} -m "${1}"
+	} | awk '
+	function hex(s,  n, i) {
+		for (i = 3; i <= length(s); i++)
+			n = n * 16 + index("0123456789abcdef", tolower(substr(s, i, 1))) - 1
+		return n
+	}
+	function type(segment, section, external) {
+		t = (segment == "__TEXT") ? "t" : (section ~ /bss$/) ? "b" : "d"
+		return external ? toupper(t) : t
+	}
+	$1 == "ALIASES" || $1 == "SYMBOLS" { part = $1; next }
+	part == "" && $1 == "sectname" { section = $2 }
+	part == "" && $1 == "segname" { segment = $2 }
+	part == "" && $1 == "addr" { start[segment "$" section] = hex($2) }
+	part == "" && $1 == "size" { end[segment "$" section] = start[segment "$" section] + hex($2) }
+	part == "ALIASES" && $1 == "(indirect)" && split(substr($NF, 1, length($NF) - 1), target, "$") == 4 {
+		key = target[3] "$" target[4]
+		if (key in start)
+			printf "%016x %s %s\n", (target[2] == "start") ? start[key] : end[key],
+				type(target[3], target[4], 1), substr($3, 2)
+	}
+	part == "SYMBOLS" && $2 ~ /^\(__/ && $NF ~ /^_/ {
+		split(substr($2, 2, length($2) - 2), place, ",")
+		printf "%s %s %s\n", $1, type(place[1], place[2], $3 != "non-external"), substr($NF, 2)
+	}' | LC_ALL=C sort -s -k1,1
+}
+
 # Create map file with all symbols from ${1}
 # See mksymap for additional details
 mksysmap()
 {
 	info NM ${2}
-	${NM} -n "${1}" | sed -f "${srctree}/scripts/mksysmap" > "${2}"
+	if is_enabled CONFIG_MACHO; then
+		macho_nm "${1}"
+	else
+		${NM} -n "${1}"
+	fi | sed -f "${srctree}/scripts/mksysmap" > "${2}"
 }
 
 sorttable()
@@ -196,6 +243,7 @@ cleanup()
 	rm -f .tmp_vmlinux.nm-sort
 	rm -f System.map
 	rm -f vmlinux
+	rm -f vmlinux.kernel.o
 	rm -f vmlinux.map
 }
 
@@ -289,15 +337,24 @@ fi
 
 strip_debug=
 
-vmlinux_link vmlinux
+if is_enabled CONFIG_MACHO; then
+	# The program that links vmlinux pulls in sections.o through the symbols it defines.
+	vmlinux_link vmlinux.kernel.o
+	mksysmap vmlinux.kernel.o System.map
+	info AR vmlinux
+	rm -f vmlinux
+	${AR} rcs vmlinux vmlinux.kernel.o ${KBUILD_VMLINUX_SECTIONS}
+else
+	vmlinux_link vmlinux
 
-# fill in BTF IDs
-if is_enabled CONFIG_DEBUG_INFO_BTF; then
-	info BTFIDS vmlinux
-	${RESOLVE_BTFIDS} vmlinux
+	# fill in BTF IDs
+	if is_enabled CONFIG_DEBUG_INFO_BTF; then
+		info BTFIDS vmlinux
+		${RESOLVE_BTFIDS} vmlinux
+	fi
+
+	mksysmap vmlinux System.map
 fi
-
-mksysmap vmlinux System.map
 
 if is_enabled CONFIG_BUILDTIME_TABLE_SORT; then
 	info SORTTAB vmlinux

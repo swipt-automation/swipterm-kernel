@@ -49,11 +49,12 @@
 
 /* These are for everybody (although not all archs will actually
    discard it in modules) */
-#define __init		__section(".init.text") __cold  __latent_entropy __noinitretpoline
-#define __initdata	__section(".init.data")
-#define __initconst	__section(".init.rodata")
-#define __exitdata	__section(".exit.data")
-#define __exit_call	__used __section(".exitcall.exit")
+#define __init		__section_elf_macho(".init.text", "__TEXT,__init_text,regular,pure_instructions") \
+			__cold  __latent_entropy __noinitretpoline
+#define __initdata	__section_elf_macho(".init.data", "__DATA,__init_data")
+#define __initconst	__section_elf_macho(".init.rodata", "__DATA,__init_rodata")
+#define __exitdata	__section_elf_macho(".exit.data", "__DATA,__exit_data")
+#define __exit_call	__used __section_elf_macho(".exitcall.exit", "__DATA,__exitcall")
 
 /*
  * modpost check for section mismatches during the kernel build.
@@ -72,9 +73,9 @@
  *
  * The markers follow same syntax rules as __init / __initdata.
  */
-#define __ref            __section(".ref.text") noinline
-#define __refdata        __section(".ref.data")
-#define __refconst       __section(".ref.rodata")
+#define __ref            __section_elf_macho(".ref.text", "__TEXT,__ref_text,regular,pure_instructions") noinline
+#define __refdata        __section_elf_macho(".ref.data", "__DATA,__ref_data")
+#define __refconst       __section_elf_macho(".ref.rodata", "__DATA,__ref_rodata")
 
 #ifdef MODULE
 #define __exitused
@@ -82,7 +83,8 @@
 #define __exitused  __used
 #endif
 
-#define __exit          __section(".exit.text") __exitused __cold notrace
+#define __exit          __section_elf_macho(".exit.text", "__TEXT,__exit_text,regular,pure_instructions") \
+			__exitused __cold notrace
 
 #ifdef CONFIG_MEMORY_HOTPLUG
 #define __meminit
@@ -95,18 +97,34 @@
 #endif
 
 /* For assembly routines */
+#ifdef __MACH__
+#define __HEAD		.section	__TEXT,__head_text,regular,pure_instructions
+#define __INIT		.section	__TEXT,__init_text,regular,pure_instructions
+#else
 #define __HEAD		.section	".head.text","ax"
 #define __INIT		.section	".init.text","ax"
+#endif
 #define __FINIT		.previous
 
+#ifdef __MACH__
+#define __INITDATA	.section	__DATA,__init_data
+#define __INITRODATA	.section	__DATA,__init_rodata
+#else
 #define __INITDATA	.section	".init.data","aw",%progbits
 #define __INITRODATA	.section	".init.rodata","a",%progbits
+#endif
 #define __FINITDATA	.previous
 
 /* silence warnings when references are OK */
+#ifdef __MACH__
+#define __REF            .section       __TEXT,__ref_text,regular,pure_instructions
+#define __REFDATA        .section       __DATA,__ref_data
+#define __REFCONST       .section       __DATA,__ref_rodata
+#else
 #define __REF            .section       ".ref.text", "ax"
 #define __REFDATA        .section       ".ref.data", "aw"
 #define __REFCONST       .section       ".ref.rodata", "a"
+#endif
 
 #ifndef __ASSEMBLY__
 /*
@@ -228,7 +246,7 @@ extern struct module __this_module;
  * scripts/link-vmlinux.sh) to specify the order of the sections.
  */
 #define __initcall_section(__sec, __iid)			\
-	#__sec ".init.." #__iid
+	"." #__sec ".init.." #__iid
 
 /*
  * With LTO, the compiler can rename static functions to avoid
@@ -248,7 +266,7 @@ extern struct module __this_module;
 	__ADDRESSABLE(__stub)
 #else
 #define __initcall_section(__sec, __iid)			\
-	#__sec ".init"
+	__elf_macho("." #__sec ".init", "__DATA,__" #__sec)
 
 #define __initcall_stub(fn, __iid, id)	fn
 
@@ -279,7 +297,7 @@ extern struct module __this_module;
 #define ___define_initcall(fn, id, __sec)			\
 	__unique_initcall(fn, id, __sec, __initcall_id(fn))
 
-#define __define_initcall(fn, id) ___define_initcall(fn, id, .initcall##id)
+#define __define_initcall(fn, id) ___define_initcall(fn, id, initcall##id)
 
 /*
  * Early initcalls run before initializing SMP.
@@ -318,7 +336,7 @@ extern struct module __this_module;
 #define __exitcall(fn)						\
 	static exitcall_t __exitcall_##fn __exit_call = fn
 
-#define console_initcall(fn)	___define_initcall(fn, con, .con_initcall)
+#define console_initcall(fn)	___define_initcall(fn, con, con_initcall)
 
 struct obs_kernel_param {
 	const char *str;
@@ -338,7 +356,7 @@ extern const struct obs_kernel_param __setup_start[], __setup_end[];
 	static const char __setup_str_##unique_id[] __initconst		\
 		__aligned(1) = str; 					\
 	static struct obs_kernel_param __setup_##unique_id		\
-		__used __section(".init.setup")				\
+		__used __section_elf_macho(".init.setup", "__DATA,__init_setup") \
 		__aligned(__alignof__(struct obs_kernel_param))		\
 		= { __setup_str_##unique_id, fn, early }
 
@@ -389,7 +407,7 @@ void __init parse_early_options(char *cmdline);
 #endif
 
 /* Data marked not to be saved by software suspend */
-#define __nosavedata __section(".data..nosave")
+#define __nosavedata __section_elf_macho(".data..nosave", "__DATA,__nosave")
 
 #ifdef MODULE
 #define __exit_p(x) x

@@ -81,7 +81,7 @@
 #define LOCK_SECTION_END                        \
         ".previous\n\t"
 
-#define __lockfunc __section(".spinlock.text")
+#define __lockfunc __section_elf_macho(".spinlock.text", "__TEXT,__lock_text,regular,pure_instructions")
 
 /*
  * Pull the arch_spinlock_t and arch_rwlock_t definitions:

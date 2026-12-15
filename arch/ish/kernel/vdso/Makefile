@@ -6,13 +6,12 @@
 # Heavily based on the vDSO Makefiles for other archs.
 #
 
-# Include the generic Makefile to check the built vdso.
 include $(srctree)/lib/vdso/Makefile
 
 obj-vdso := vgettimeofday.o note.o sigreturn.o vgetrandom.o vgetrandom-chacha.o
 
 # Build rules
-targets := $(obj-vdso) vdso.so vdso.so.dbg
+targets := $(obj-vdso) vdso.so
 obj-vdso := $(addprefix $(obj)/, $(obj-vdso))
 
 # -Bsymbolic has been added for consistency with arm, the compat vDSO and
@@ -20,7 +19,7 @@ obj-vdso := $(addprefix $(obj)/, $(obj-vdso))
 # routines, as x86 does (see 6f121e548f83 ("x86, vdso: Reimplement vdso.so
 # preparation in build-time C")).
 ldflags-y := -shared -soname=linux-vdso.so.1 \
-	     -Bsymbolic --build-id=sha1 -n
+	     -Bsymbolic --build-id=sha1 -n --strip-debug
 
 ifdef CONFIG_LD_ORPHAN_WARN
   ldflags-y += --orphan-handling=$(CONFIG_LD_ORPHAN_WARN_LEVEL)
@@ -28,7 +27,11 @@ endif
 
 ldflags-y += -T
 
-ccflags-y := -fno-common -fno-builtin -fno-stack-protector -ffixed-x18
+# The vDSO is an ELF image for the guest, unlike the kernel that the host links.
+ccflags-y := --target=aarch64-linux-gnu
+asflags-y := --target=aarch64-linux-gnu
+
+ccflags-y += -fno-common -fno-builtin -fno-stack-protector -ffixed-x18
 ccflags-y += -DDISABLE_BRANCH_PROFILING -DBUILD_VDSO
 
 # -Wmissing-prototypes and -Wmissing-declarations are removed from
@@ -55,25 +58,22 @@ ifneq ($(c-getrandom-y),)
 endif
 
 targets += vdso.lds
-CPPFLAGS_vdso.lds += -P -C -U$(ARCH)
+CPPFLAGS_vdso.lds += -P -C -U$(ARCH) --target=aarch64-linux-gnu
 
 # Link rule for the .so file, .lds has to be first
-$(obj)/vdso.so.dbg: $(obj)/vdso.lds $(obj-vdso) FORCE
-	$(call if_changed,vdsold_and_vdso_check)
-
-# Strip rule for the .so file
-$(obj)/%.so: OBJCOPYFLAGS := -S
-$(obj)/%.so: $(obj)/%.so.dbg FORCE
-	$(call if_changed,objcopy)
+$(obj)/vdso.so: $(obj)/vdso.lds $(obj-vdso) FORCE
+	$(call if_changed,vdsold)
 
 # Generate VDSO offsets using helper script
 gen-vdsosym := $(src)/gen_vdso_offsets.sh
 quiet_cmd_vdsosym = VDSOSYM $@
       cmd_vdsosym = $(NM) $< | $(gen-vdsosym) | LC_ALL=C sort > $@
 
-include/generated/vdso-offsets.h: $(obj)/vdso.so.dbg FORCE
+include/generated/vdso-offsets.h: $(obj)/vdso.so FORCE
 	$(call if_changed,vdsosym)
 
 # Actual build commands
-quiet_cmd_vdsold_and_vdso_check = LD      $@
-      cmd_vdsold_and_vdso_check = $(cmd_ld); $(cmd_vdso_check)
+quiet_cmd_vdsold = LD      $@
+      cmd_vdsold = ld.lld $(ldflags-y) $(real-prereqs) -o $@; \
+		   if $(OBJDUMP) --dynamic-reloc $@ | grep -v R_AARCH64_NONE | grep -q R_AARCH64_; \
+		   then (echo >&2 "$@: dynamic relocations are not supported"; rm -f $@; /bin/false); fi

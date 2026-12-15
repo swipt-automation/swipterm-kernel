@@ -2544,7 +2544,7 @@ static inline void put_prev_set_next_task(struct rq *rq,
 #define DEFINE_SCHED_CLASS(name) \
 const struct sched_class name##_sched_class \
 	__aligned(__alignof__(struct sched_class)) \
-	__section("__" #name "_sched_class")
+	__section_elf_macho("__" #name "_sched_class", "__DATA,__sched_" #name)
 
 /* Defined in include/asm-generic/vmlinux.lds.h */
 extern struct sched_class __sched_class_highest[];

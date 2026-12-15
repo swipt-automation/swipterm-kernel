@@ -319,6 +319,12 @@
  * clang: https://clang.llvm.org/docs/AttributeReference.html#section-declspec-allocate
  */
 #define __section(section)              __attribute__((__section__(section)))
+#ifdef __MACH__
+#define __elf_macho(elf, macho)         macho
+#else
+#define __elf_macho(elf, macho)         elf
+#endif
+#define __section_elf_macho(elf, macho) __section(__elf_macho(elf, macho))
 
 /*
  * Optional: only supported since gcc >= 12

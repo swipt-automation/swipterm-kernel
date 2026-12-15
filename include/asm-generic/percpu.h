@@ -51,7 +51,9 @@ extern void setup_per_cpu_areas(void);
 #endif	/* SMP */
 
 #ifndef PER_CPU_BASE_SECTION
-#ifdef CONFIG_SMP
+#ifdef __MACH__
+#define PER_CPU_BASE_SECTION "__DATA,__percpu"
+#elif defined(CONFIG_SMP)
 #define PER_CPU_BASE_SECTION ".data..percpu"
 #else
 #define PER_CPU_BASE_SECTION ".data"

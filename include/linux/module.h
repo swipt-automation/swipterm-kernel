@@ -278,7 +278,7 @@ extern typeof(name) __mod_##type##__##name##_device_table		\
 #define MODULE_VERSION(_version)					\
 	MODULE_INFO(version, _version);					\
 	static struct module_version_attribute __modver_attr		\
-		__used __section("__modver")				\
+		__used __section_elf_macho("__modver", "__DATA,__modver") \
 		__aligned(__alignof__(struct module_version_attribute)) \
 		= {							\
 			.mattr	= {					\

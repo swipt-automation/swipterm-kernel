@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 PHONY := __default
-__default: vmlinux.o modules.builtin.modinfo modules.builtin
+__default: vmlinux.o
 
 include include/config/auto.conf
 include $(srctree)/scripts/Kbuild.include
+
+ifndef CONFIG_MACHO
+__default: modules.builtin.modinfo modules.builtin
+endif
 
 # for objtool
 include $(srctree)/scripts/Makefile.lib
@@ -48,6 +52,9 @@ objtool-args = $(vmlinux-objtool-args-y) --link
 vmlinux-o-ld-args-$(CONFIG_BUILTIN_MODULE_RANGES)	+= -Map=$@.map
 
 quiet_cmd_ld_vmlinux.o = LD      $@
+ifdef CONFIG_MACHO
+      cmd_ld_vmlinux.o = $(LD) ${KBUILD_LDFLAGS} -r -o $@ -filelist vmlinux.a $(KBUILD_VMLINUX_LIBS)
+else
       cmd_ld_vmlinux.o = \
 	$(LD) ${KBUILD_LDFLAGS} -r -o $@ \
 	$(vmlinux-o-ld-args-y) \
@@ -55,6 +62,7 @@ quiet_cmd_ld_vmlinux.o = LD      $@
 	--whole-archive vmlinux.a --no-whole-archive \
 	--start-group $(KBUILD_VMLINUX_LIBS) --end-group \
 	$(cmd_objtool)
+endif
 
 define rule_ld_vmlinux.o
 	$(call cmd_and_savecmd,ld_vmlinux.o)

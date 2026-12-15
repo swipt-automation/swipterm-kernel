@@ -21,10 +21,10 @@ get_canonical_version()
 
 orig_args="$@"
 
-# Get the first line of the --version output.
+# Get the first line of the --version output. Apple ld only knows -v, printed to stderr.
 IFS='
 '
-set -- $(LC_ALL=C "$@" --version)
+set -- $(LC_ALL=C "$@" --version 2>/dev/null || LC_ALL=C "$@" -v 2>&1)
 
 # Split the line on spaces.
 IFS=' '
@@ -38,6 +38,11 @@ if [ "$1" = GNU -a "$2" = ld ]; then
 	min_version=$($min_tool_version binutils)
 	name=BFD
 	disp_name="GNU ld"
+elif [ "$1" = "@(#)PROGRAM:ld" ]; then
+	version=${2#PROJECT:*-}
+	min_version=0
+	name=Apple
+	disp_name="Apple ld"
 elif [ "$1" = GNU -a "$2" = gold ]; then
 	echo "gold linker is not supported as it is not capable of linking the kernel proper." >&2
 	exit 1

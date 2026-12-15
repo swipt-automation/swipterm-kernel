@@ -60,7 +60,7 @@
  * but may get written to during init, so can't live in .rodata (via "const").
  */
 #ifndef __ro_after_init
-#define __ro_after_init __section(".data..ro_after_init")
+#define __ro_after_init __section_elf_macho(".data..ro_after_init", "__DATA,__ro_after_init")
 #endif
 
 #ifndef ____cacheline_aligned
@@ -76,9 +76,13 @@
 #endif
 
 #ifndef __cacheline_aligned
+#ifdef __MACH__
+#define __cacheline_aligned __attribute__((__aligned__(SMP_CACHE_BYTES)))
+#else
 #define __cacheline_aligned					\
   __attribute__((__aligned__(SMP_CACHE_BYTES),			\
 		 __section__(".data..cacheline_aligned")))
+#endif
 #endif /* __cacheline_aligned */
 
 #ifndef __cacheline_aligned_in_smp

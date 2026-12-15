@@ -7,19 +7,23 @@
 
 	.arch_extension simd
 
+	.globl	_init_thread_union, _init_stack
+	.zerofill __DATA,__bss,_init_thread_union,THREAD_SIZE,THREAD_SHIFT
+	.set	_init_stack, _init_thread_union
+
 	__INIT
 
 SYM_FUNC_START(ish_kernel_start)
-	adrp	x1, init_task
-	add	x28, x1, :lo12:init_task
-	adrp	x1, init_thread_union
-	add	x1, x1, :lo12:init_thread_union
+	adrp	x1, _init_task@PAGE
+	add	x28, x1, _init_task@PAGEOFF
+	adrp	x1, _init_thread_union@PAGE
+	add	x1, x1, _init_thread_union@PAGEOFF
 	add	x1, x1, #THREAD_SIZE
 	sub	sp, x1, #PT_REGS_SIZE
 	mov	x29, xzr
 	mov	x30, xzr
-	bl	ish_setup
-	b	start_kernel
+	bl	_ish_setup
+	b	_start_kernel
 SYM_FUNC_END(ish_kernel_start)
 
 	.text
@@ -29,7 +33,7 @@ SYM_FUNC_START(ish_secondary_entry)
 	mov	x28, x0
 	mov	x29, xzr
 	mov	x30, xzr
-	b	ish_secondary_start
+	b	_ish_secondary_start
 SYM_FUNC_END(ish_secondary_entry)
 
 /*
@@ -68,12 +72,12 @@ SYM_FUNC_END(__ish_switch)
 
 /* x19: kthread function or 0, x20: its argument. */
 SYM_CODE_START(ret_from_fork)
-	bl	schedule_tail
+	bl	_schedule_tail
 	cbz	x19, 1f
 	mov	x0, x20
 	blr	x19
 1:	mov	x29, xzr
-	b	el0_loop
+	b	_el0_loop
 SYM_CODE_END(ret_from_fork)
 
 /* call_on_stack(arg, func, stack_top) */
@@ -135,7 +139,7 @@ SYM_FUNC_START(ish_kernel_async_irq)
 	stp	q30, q31, [sp, #0x320]
 	add	x29, sp, #0x130
 	mov	x0, sp
-	bl	ish_deliver_irq
+	bl	_ish_deliver_irq
 	ldp	x9, x10, [sp, #0x120]
 	msr	fpsr, x9
 	msr	fpcr, x10

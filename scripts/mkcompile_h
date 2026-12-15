@@ -16,8 +16,10 @@ else
 	LINUX_COMPILE_HOST=$KBUILD_BUILD_HOST
 fi
 
-LD_VERSION=$(LC_ALL=C $LD -v | head -n1 |
-		sed -e 's/(compatible with [^)]*)//' -e 's/[[:space:]]*$//')
+# Apple ld prints its version to stderr.
+LD_VERSION=$(LC_ALL=C $LD -v 2>&1 | head -n1 |
+		sed -e 's/(compatible with [^)]*)//' -e 's/^@(#)PROGRAM:ld PROJECT:ld-/Apple ld /' \
+		    -e 's/[[:space:]]*$//')
 
 cat <<EOF
 #define UTS_MACHINE		"${UTS_MACHINE}"

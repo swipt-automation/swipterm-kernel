@@ -2,12 +2,10 @@
 #include <linux/linkage.h>
 #include <asm/page.h>
 
-	.globl vdso_start, vdso_end
-	.section .rodata, "a"
+	.globl _vdso_start, _vdso_end
+	.section __DATA,__const
 	.balign PAGE_SIZE
-vdso_start:
+_vdso_start:
 	.incbin "arch/ish/kernel/vdso/vdso.so"
 	.balign PAGE_SIZE
-vdso_end:
-
-	.previous
+_vdso_end:

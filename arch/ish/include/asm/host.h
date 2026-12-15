@@ -10,10 +10,10 @@
 
 /*
  * vmlinux:
- *   - linked with "--emit-relocs --no-relax --unresolved-symbols=ignore-all"
- *   - allocated sections are laid out as executable | initialized data | NOBITS, each run starting on a
- *     ISH_IMAGE_ALIGN boundary; every executable section, .init.text included, belongs to the first run
- *   - ish_host_* are undefined, ish_kernel_* are global and called by the host
+ *   - an archive of Mach-O objects for the program that implements ish_host_*; the kernel's code is the sections
+ *     between ish_kernel_text_start and ish_kernel_text_end, its data the __KERNEL segment
+ *   - the program sees ish_kernel_* and the section bounds that sections.o defines, such as _stext; the other symbols
+ *     of the kernel are private
  *   - the image is outside guest RAM and has no guest physical address
  *
  * Calls to ish_host_*:
@@ -22,8 +22,6 @@
  *   - take at most eight arguments, each a pointer or a 32-bit or 64-bit integer
  *   - are only valid on a thread entered through ish_kernel_start or ish_host_cpu_start
  */
-
-#define ISH_IMAGE_ALIGN 0x4000
 
 #define ISH_HOST_MAX_CPUS 8
 
@@ -73,6 +71,7 @@ void ish_kernel_start(const struct ish_boot_params *params);
 void ish_kernel_irq_replay(void);
 void ish_kernel_async_irq(void);
 extern const char ish_kernel_async_irq_ret[];
+extern const char ish_kernel_text_start[], ish_kernel_text_end[];
 
 void ish_host_console_write(const void *data, uint64_t length);
 uint64_t ish_host_counter(void);
