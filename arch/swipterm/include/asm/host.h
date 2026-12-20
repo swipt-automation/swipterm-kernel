@@ -10,8 +10,10 @@
 
 /*
  * vmlinux:
- *   - linked with "--emit-relocs --no-relax --unresolved-symbols=ignore-all"
- *   - allocated sections are laid out as executable | initialized data | NOBITS, each run starting on a
+ *   - on Darwin, an archive with code between swipterm_kernel_text_start and swipterm_kernel_text_end
+ *     and data in the __KERNEL segment
+ *   - on Linux, linked with "--emit-relocs --no-relax --unresolved-symbols=ignore-all"
+ *     allocated sections are laid out as executable | initialized data | NOBITS, each run starting on a
  *     SWIPTERM_IMAGE_ALIGN boundary; every executable section, .init.text included, belongs to the first run
  *   - swipterm_host_* are undefined, swipterm_kernel_* are global and called by the host
  *   - the image is outside guest RAM and has no guest physical address
@@ -73,6 +75,9 @@ void swipterm_kernel_start(const struct swipterm_boot_params *params);
 void swipterm_kernel_irq_replay(void);
 void swipterm_kernel_async_irq(void);
 extern const char swipterm_kernel_async_irq_ret[];
+#ifdef __MACH__
+extern const char swipterm_kernel_text_start[], swipterm_kernel_text_end[];
+#endif
 
 void swipterm_host_console_write(const void *data, uint64_t length);
 uint64_t swipterm_host_counter(void);

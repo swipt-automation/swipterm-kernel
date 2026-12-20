@@ -7,19 +7,35 @@
 
 	.arch_extension simd
 
+#ifdef __MACH__
+#define C_SYM(name) _##name
+	.globl	_init_thread_union, _init_stack
+	.zerofill __DATA,__bss,_init_thread_union,THREAD_SIZE,THREAD_SHIFT
+	.set	_init_stack, _init_thread_union
+#else
+#define C_SYM(name) name
+#endif
+
 	__INIT
 
 SYM_FUNC_START(swipterm_kernel_start)
+#ifdef __MACH__
+	adrp	x1, _init_task@PAGE
+	add	x28, x1, _init_task@PAGEOFF
+	adrp	x1, _init_thread_union@PAGE
+	add	x1, x1, _init_thread_union@PAGEOFF
+#else
 	adrp	x1, init_task
 	add	x28, x1, :lo12:init_task
 	adrp	x1, init_thread_union
 	add	x1, x1, :lo12:init_thread_union
+#endif
 	add	x1, x1, #THREAD_SIZE
 	sub	sp, x1, #PT_REGS_SIZE
 	mov	x29, xzr
 	mov	x30, xzr
-	bl	swipterm_setup
-	b	start_kernel
+	bl	C_SYM(swipterm_setup)
+	b	C_SYM(start_kernel)
 SYM_FUNC_END(swipterm_kernel_start)
 
 	.text
@@ -29,7 +45,7 @@ SYM_FUNC_START(swipterm_secondary_entry)
 	mov	x28, x0
 	mov	x29, xzr
 	mov	x30, xzr
-	b	swipterm_secondary_start
+	b	C_SYM(swipterm_secondary_start)
 SYM_FUNC_END(swipterm_secondary_entry)
 
 /*
@@ -68,12 +84,12 @@ SYM_FUNC_END(__swipterm_switch)
 
 /* x19: kthread function or 0, x20: its argument. */
 SYM_CODE_START(ret_from_fork)
-	bl	schedule_tail
+	bl	C_SYM(schedule_tail)
 	cbz	x19, 1f
 	mov	x0, x20
 	blr	x19
 1:	mov	x29, xzr
-	b	el0_loop
+	b	C_SYM(el0_loop)
 SYM_CODE_END(ret_from_fork)
 
 /* call_on_stack(arg, func, stack_top) */
@@ -135,7 +151,7 @@ SYM_FUNC_START(swipterm_kernel_async_irq)
 	stp	q30, q31, [sp, #0x320]
 	add	x29, sp, #0x130
 	mov	x0, sp
-	bl	swipterm_deliver_irq
+	bl	C_SYM(swipterm_deliver_irq)
 	ldp	x9, x10, [sp, #0x120]
 	msr	fpsr, x9
 	msr	fpcr, x10

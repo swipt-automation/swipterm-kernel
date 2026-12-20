@@ -44,6 +44,7 @@ config SWIPTERM
 	select IRQ_DOMAIN
 	select IRQ_FORCED_THREADING
 	select LOCK_MM_AND_FIND_VMA
+	select MACHO if $(success,test "$(ld-name)" = Apple)
 	select OF
 	select OF_EARLY_FLATTREE
 	select SPARSE_IRQ

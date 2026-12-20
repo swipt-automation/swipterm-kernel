@@ -23,15 +23,15 @@
 #define PER_CPU_SHARED_ALIGNED_SECTION ""
 #define PER_CPU_ALIGNED_SECTION ""
 #else
-#define PER_CPU_SHARED_ALIGNED_SECTION "..shared_aligned"
-#define PER_CPU_ALIGNED_SECTION "..shared_aligned"
+#define PER_CPU_SHARED_ALIGNED_SECTION __elf_macho("..shared_aligned", "_shared")
+#define PER_CPU_ALIGNED_SECTION __elf_macho("..shared_aligned", "_shared")
 #endif
-#define PER_CPU_FIRST_SECTION "..first"
+#define PER_CPU_FIRST_SECTION __elf_macho("..first", "_first")
 
 #else
 
 #define PER_CPU_SHARED_ALIGNED_SECTION ""
-#define PER_CPU_ALIGNED_SECTION "..shared_aligned"
+#define PER_CPU_ALIGNED_SECTION __elf_macho("..shared_aligned", "_shared")
 #define PER_CPU_FIRST_SECTION ""
 
 #endif
@@ -155,21 +155,21 @@
  * Declaration/definition used for per-CPU variables that must be page aligned.
  */
 #define DECLARE_PER_CPU_PAGE_ALIGNED(type, name)			\
-	DECLARE_PER_CPU_SECTION(type, name, "..page_aligned")		\
+	DECLARE_PER_CPU_SECTION(type, name, __elf_macho("..page_aligned", "_page")) \
 	__aligned(PAGE_SIZE)
 
 #define DEFINE_PER_CPU_PAGE_ALIGNED(type, name)				\
-	DEFINE_PER_CPU_SECTION(type, name, "..page_aligned")		\
+	DEFINE_PER_CPU_SECTION(type, name, __elf_macho("..page_aligned", "_page")) \
 	__aligned(PAGE_SIZE)
 
 /*
  * Declaration/definition used for per-CPU variables that must be read mostly.
  */
 #define DECLARE_PER_CPU_READ_MOSTLY(type, name)			\
-	DECLARE_PER_CPU_SECTION(type, name, "..read_mostly")
+	DECLARE_PER_CPU_SECTION(type, name, __elf_macho("..read_mostly", "_rdmost"))
 
 #define DEFINE_PER_CPU_READ_MOSTLY(type, name)				\
-	DEFINE_PER_CPU_SECTION(type, name, "..read_mostly")
+	DEFINE_PER_CPU_SECTION(type, name, __elf_macho("..read_mostly", "_rdmost"))
 
 /*
  * Declaration/definition used for per-CPU variables that should be accessed
@@ -177,10 +177,10 @@
  */
 #ifdef CONFIG_AMD_MEM_ENCRYPT
 #define DECLARE_PER_CPU_DECRYPTED(type, name)				\
-	DECLARE_PER_CPU_SECTION(type, name, "..decrypted")
+	DECLARE_PER_CPU_SECTION(type, name, __elf_macho("..decrypted", "_decrypt"))
 
 #define DEFINE_PER_CPU_DECRYPTED(type, name)				\
-	DEFINE_PER_CPU_SECTION(type, name, "..decrypted")
+	DEFINE_PER_CPU_SECTION(type, name, __elf_macho("..decrypted", "_decrypt"))
 #else
 #define DEFINE_PER_CPU_DECRYPTED(type, name)	DEFINE_PER_CPU(type, name)
 #endif

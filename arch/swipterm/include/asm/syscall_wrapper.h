@@ -41,6 +41,9 @@
 		return sys_ni_syscall();					\
 	}
 
+/* There are no compat syscalls. */
+#define COND_SYSCALL_COMPAT(name)
+
 asmlinkage long __arm64_sys_ni_syscall(const struct pt_regs *__unused);
 
 #endif /* __ASM_SYSCALL_WRAPPER_H */

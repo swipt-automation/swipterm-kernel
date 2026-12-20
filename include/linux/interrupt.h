@@ -839,9 +839,11 @@ extern int arch_early_irq_init(void);
  * We want to know which function is an entrypoint of a hardirq or a softirq.
  */
 #ifndef __irq_entry
-# define __irq_entry	 __section(".irqentry.text")
+# define __irq_entry	 \
+	__section_elf_macho(".irqentry.text", "__TEXT,__irqentry_text,regular,pure_instructions")
 #endif
 
-#define __softirq_entry  __section(".softirqentry.text")
+#define __softirq_entry  \
+	__section_elf_macho(".softirqentry.text", "__TEXT,__softirq_text,regular,pure_instructions")
 
 #endif

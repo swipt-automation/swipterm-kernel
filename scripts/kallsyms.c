@@ -287,9 +287,9 @@ static void read_map(const char *in)
 
 static void output_label(const char *label)
 {
-	printf(".globl %s\n", label);
+	printf(".globl SYM(%s)\n", label);
 	printf("\tALGN\n");
-	printf("%s:\n", label);
+	printf("SYM(%s):\n", label);
 }
 
 /* uncompress a compressed symbol. When this function is called, the best table
@@ -365,7 +365,13 @@ static void write_src(void)
 	printf("#define ALGN .balign 4\n");
 	printf("#endif\n");
 
+	printf("#ifdef __MACH__\n");
+	printf("#define SYM(name) _##name\n");
+	printf("\t.section __DATA,__const\n");
+	printf("#else\n");
+	printf("#define SYM(name) name\n");
 	printf("\t.section .rodata, \"a\"\n");
+	printf("#endif\n");
 
 	output_label("kallsyms_num_syms");
 	printf("\t.long\t%u\n", table_cnt);
@@ -481,9 +487,9 @@ static void write_src(void)
 	output_label("kallsyms_relative_base");
 	/* Provide proper symbols relocatability by their '_text' relativeness. */
 	if (_text <= relative_base)
-		printf("\tPTR\t_text + %#llx\n", relative_base - _text);
+		printf("\tPTR\tSYM(_text) + %#llx\n", relative_base - _text);
 	else
-		printf("\tPTR\t_text - %#llx\n", _text - relative_base);
+		printf("\tPTR\tSYM(_text) - %#llx\n", _text - relative_base);
 	printf("\n");
 
 	sort_symbols_by_name();

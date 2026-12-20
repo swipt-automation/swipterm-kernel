@@ -50,6 +50,14 @@ cpio-data := $(obj)/initramfs_data.cpio
 
 hostprogs := gen_init_cpio
 
+ifeq ($(CONFIG_MACHO):$(CONFIG_INITRAMFS_SOURCE),y:)
+# The default list has no external files and needs no GNU find or date.
+quiet_cmd_initfs = GEN     $@
+      cmd_initfs = $(obj)/gen_init_cpio $(if $(SOURCE_DATE_EPOCH),-t $(SOURCE_DATE_EPOCH)) $< > $@
+
+$(obj)/initramfs_data.cpio: $(ramfs-input) $(obj)/gen_init_cpio FORCE
+	$(call if_changed,initfs)
+else
 # .initramfs_data.cpio.d is used to identify all files included
 # in initramfs and to detect if any files are added/removed.
 # Removed files are identified by directory timestamp being updated
@@ -75,6 +83,7 @@ quiet_cmd_initfs = GEN     $@
 $(obj)/initramfs_data.cpio: $(src)/gen_initramfs.sh $(obj)/gen_init_cpio $(deps_initramfs) FORCE
 	$(call if_changed,initfs)
 
+endif
 endif
 
 $(obj)/initramfs_inc_data: $(cpio-data) FORCE

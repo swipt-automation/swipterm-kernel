@@ -158,3 +158,29 @@ SYM_FUNC_START(memset)
 	ret
 SYM_FUNC_END(memset)
 EXPORT_SYMBOL(memset)
+
+#ifdef __MACH__
+/* The compiler calls these Darwin libc functions on its own. */
+SYM_FUNC_START(bzero)
+	mov	x2, x1
+	mov	w1, wzr
+	b	_memset
+SYM_FUNC_END(bzero)
+
+SYM_FUNC_START(memset_pattern16)
+	ldr	q0, [x1]
+	b	2f
+1:	str	q0, [x0], #16
+	sub	x2, x2, #16
+2:	cmp	x2, #16
+	b.hs	1b
+	mov	x3, xzr
+	b	4f
+3:	ldrb	w4, [x1, x3]
+	strb	w4, [x0, x3]
+	add	x3, x3, #1
+4:	cmp	x3, x2
+	b.lo	3b
+	ret
+SYM_FUNC_END(memset_pattern16)
+#endif

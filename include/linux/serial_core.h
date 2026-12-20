@@ -1065,7 +1065,8 @@ extern const struct earlycon_id __earlycon_table_end[];
 
 #define OF_EARLYCON_DECLARE(_name, compat, fn)				\
 	static const struct earlycon_id __UNIQUE_ID(__earlycon_##_name) \
-		EARLYCON_USED_OR_UNUSED  __section("__earlycon_table")  \
+		EARLYCON_USED_OR_UNUSED					\
+		__section_elf_macho("__earlycon_table", "__DATA,__earlycon") \
 		__aligned(__alignof__(struct earlycon_id))		\
 		= { .name = __stringify(_name),				\
 		    .compatible = compat,				\

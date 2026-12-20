@@ -160,12 +160,12 @@ struct lsm_info {
 
 #define DEFINE_LSM(lsm)							\
 	static struct lsm_info __lsm_##lsm				\
-		__used __section(".lsm_info.init")			\
+		__used __section_elf_macho(".lsm_info.init", "__DATA,__lsm_info") \
 		__aligned(sizeof(unsigned long))
 
 #define DEFINE_EARLY_LSM(lsm)						\
 	static struct lsm_info __early_lsm_##lsm			\
-		__used __section(".early_lsm_info.init")		\
+		__used __section_elf_macho(".early_lsm_info.init", "__DATA,__early_lsm_info") \
 		__aligned(sizeof(unsigned long))
 
 /* DO NOT tamper with these variables outside of the LSM framework */

@@ -36,8 +36,13 @@
 		  __stringify(name))
 #endif
 
+#ifdef __MACH__
+#define __page_aligned_data	__aligned(PAGE_SIZE)
+#define __page_aligned_bss	__aligned(PAGE_SIZE)
+#else
 #define __page_aligned_data	__section(".data..page_aligned") __aligned(PAGE_SIZE)
 #define __page_aligned_bss	__section(".bss..page_aligned") __aligned(PAGE_SIZE)
+#endif
 
 /*
  * For assembly routines.
@@ -96,7 +101,11 @@
 
 /* SYM_L_* -- linkage of symbols */
 #define SYM_L_GLOBAL(name)			.globl name
+#ifdef __MACH__
+#define SYM_L_WEAK(name)			.globl name ASM_NL .weak_definition name
+#else
 #define SYM_L_WEAK(name)			.weak name
+#endif
 #define SYM_L_LOCAL(name)			/* nothing */
 
 #ifndef LINKER_SCRIPT
@@ -146,6 +155,24 @@
 #endif /* CONFIG_ARCH_USE_SYM_ANNOTATIONS */
 
 /* === generic annotations === */
+
+#ifdef __MACH__
+/* Mach-O prefixes C symbols with an underscore and records neither symbol types nor sizes. */
+#define SYM_ENTRY(name, linkage, align...)		\
+	linkage(_##name) ASM_NL				\
+	align ASM_NL					\
+	_##name:
+#define SYM_END(name, sym_type)
+#define SYM_ALIAS(alias, name, linkage)			\
+	linkage(_##alias) ASM_NL			\
+	.set _##alias, _##name ASM_NL
+#define SYM_INNER_LABEL_ALIGN(name, linkage)		\
+	SYM_ENTRY(name, linkage, SYM_A_ALIGN)
+#define SYM_INNER_LABEL(name, linkage)			\
+	SYM_ENTRY(name, linkage, SYM_A_NONE)
+#define SYM_DATA_END_LABEL(name, linkage, label)	\
+	SYM_ENTRY(label, linkage, SYM_A_NONE)
+#endif
 
 /* SYM_ENTRY -- use only if you have to for non-paired symbols */
 #ifndef SYM_ENTRY

@@ -221,7 +221,7 @@ static inline void *offset_to_ptr(const int *off)
 	__UNIQUE_ID(__PASTE(__addressable_,sym)) = (void *)(uintptr_t)&sym;
 
 #define __ADDRESSABLE(sym) \
-	___ADDRESSABLE(sym, __section(".discard.addressable"))
+	___ADDRESSABLE(sym, __section_elf_macho(".discard.addressable", "__DATA,__addressable"))
 
 /* &a[0] degrades to a pointer: a different type from an array */
 #define __must_be_array(a)	BUILD_BUG_ON_ZERO(__same_type((a), &(a)[0]))

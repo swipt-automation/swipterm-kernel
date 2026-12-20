@@ -22,13 +22,26 @@
   in the ELF header, as required by certain architectures.
 */
 
+#ifdef __MACH__
+.section __DATA,__init_rodata
+.balign 8
+.globl ___initramfs_start
+___initramfs_start:
+#else
 .section .init.ramfs,"a"
+#endif
 __irf_start:
 .incbin "usr/initramfs_inc_data"
 __irf_end:
+#ifdef __MACH__
+.balign 8
+.globl ___initramfs_size
+___initramfs_size:
+#else
 .section .init.ramfs.info,"a"
 .globl __initramfs_size
 __initramfs_size:
+#endif
 #ifdef CONFIG_64BIT
 	.quad __irf_end - __irf_start
 #else

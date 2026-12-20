@@ -373,7 +373,8 @@ struct ftrace_likely_data {
 	__no_kcsan __no_sanitize_address __no_profile __no_sanitize_coverage \
 	__no_sanitize_memory __signed_wrap
 
-#define noinstr __noinstr_section(".noinstr.text")
+#define noinstr \
+	__noinstr_section(__elf_macho(".noinstr.text", "__TEXT,__noinstr_text,regular,pure_instructions"))
 
 /*
  * The __cpuidle section is used twofold:
@@ -385,7 +386,8 @@ struct ftrace_likely_data {
  *     function isn't strictly required for #1, this is interchangeable with
  *     noinstr.
  */
-#define __cpuidle __noinstr_section(".cpuidle.text")
+#define __cpuidle \
+	__noinstr_section(__elf_macho(".cpuidle.text", "__TEXT,__cpuidle_text,regular,pure_instructions"))
 
 #endif /* __KERNEL__ */
 

@@ -57,6 +57,24 @@ endif
 targets += vdso.lds
 CPPFLAGS_vdso.lds += -P -C -U$(ARCH)
 
+ifdef CONFIG_MACHO
+# The guest vDSO is always AArch64 ELF.
+ccflags-y += --target=aarch64-linux-gnu
+asflags-y += --target=aarch64-linux-gnu
+CPPFLAGS_vdso.lds += --target=aarch64-linux-gnu
+ldflags-y := --strip-debug $(ldflags-y)
+
+$(obj)/vdso.so: $(obj)/vdso.lds $(obj-vdso) FORCE
+	$(call if_changed,vdsold)
+
+quiet_cmd_vdsold = LD      $@
+      cmd_vdsold = ld.lld $(ldflags-y) $(real-prereqs) -o $@; \
+		   if $(OBJDUMP) --dynamic-reloc $@ | grep -v R_AARCH64_NONE | grep -q R_AARCH64_; \
+		   then (echo >&2 "$@: dynamic relocations are not supported"; rm -f $@; /bin/false); fi
+
+include/generated/vdso-offsets.h: $(obj)/vdso.so FORCE
+	$(call if_changed,vdsosym)
+else
 # Link rule for the .so file, .lds has to be first
 $(obj)/vdso.so.dbg: $(obj)/vdso.lds $(obj-vdso) FORCE
 	$(call if_changed,vdsold_and_vdso_check)
@@ -66,14 +84,15 @@ $(obj)/%.so: OBJCOPYFLAGS := -S
 $(obj)/%.so: $(obj)/%.so.dbg FORCE
 	$(call if_changed,objcopy)
 
-# Generate VDSO offsets using helper script
-gen-vdsosym := $(src)/gen_vdso_offsets.sh
-quiet_cmd_vdsosym = VDSOSYM $@
-      cmd_vdsosym = $(NM) $< | $(gen-vdsosym) | LC_ALL=C sort > $@
-
 include/generated/vdso-offsets.h: $(obj)/vdso.so.dbg FORCE
 	$(call if_changed,vdsosym)
 
 # Actual build commands
 quiet_cmd_vdsold_and_vdso_check = LD      $@
       cmd_vdsold_and_vdso_check = $(cmd_ld); $(cmd_vdso_check)
+endif
+
+# Generate VDSO offsets using helper script
+gen-vdsosym := $(src)/gen_vdso_offsets.sh
+quiet_cmd_vdsosym = VDSOSYM $@
+      cmd_vdsosym = $(NM) $< | $(gen-vdsosym) | LC_ALL=C sort > $@

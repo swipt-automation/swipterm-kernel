@@ -312,7 +312,11 @@ quiet_cmd_ld = LD      $@
 # ---------------------------------------------------------------------------
 
 quiet_cmd_ar = AR      $@
+ifdef CONFIG_MACHO
+      cmd_ar = rm -f $@; $(AR) rcs $@ $(real-prereqs)
+else
       cmd_ar = rm -f $@; $(AR) cDPrsT $@ $(real-prereqs)
+endif
 
 # Objcopy
 # ---------------------------------------------------------------------------
