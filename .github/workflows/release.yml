@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to publish."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        target:
+          - arm64-apple-macos14.0
+          - arm64-apple-ios15.0
+          - arm64-apple-ios15.0-simulator
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/swipterm/go.mod
+          cache-dependency-path: tools/swipterm/go.sum
+
+      - name: Select Xcode
+        run: |
+          XCODE=$(
+            for app in /Applications/Xcode*.app; do
+              [ -L "$app" ] && continue
+              [[ "$(plutil -extract licenseType raw "$app/Contents/Resources/LicenseInfo.plist")" == *Beta* ]] && continue
+              printf '%s\t%s\n' "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/version.plist")" "$app"
+            done | sort -V | tail -1 | cut -f 2
+          )
+          if [ -z "$XCODE" ]; then
+            echo "no stable Xcode found" >&2
+            exit 1
+          fi
+          sudo xcode-select --switch "$XCODE"
+
+      - name: Install Dependencies
+        run: brew install make lld
+
+      - name: Build
+        run: go run . ${{ matrix.target }}
+        working-directory: tools/swipterm
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: tools/swipterm/build/kernel/${{ matrix.target }}
+          retention-days: 1
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Download
+        uses: actions/download-artifact@v4
+        with:
+          path: kernel
+
+      - name: Publish
+        run: |
+          tar -czf kernel.tar.gz -C kernel .
+          gh release create "$VERSION" kernel.tar.gz --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes "kernel ${GITHUB_SHA::12}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
