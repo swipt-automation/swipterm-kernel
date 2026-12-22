@@ -106,6 +106,10 @@ func extractSource(source string) (time.Time, error) {
 	if err != nil {
 		return time.Time{}, E.Cause(err, "extract source")
 	}
+	_, err = os.Stat(source)
+	if os.IsNotExist(err) {
+		return time.Unix(timestamp, 0), os.Rename(staging, source)
+	}
 	// Files that did not change keep their modification time, so that make only rebuilds the others.
 	err = run("rsync", "-rlp", "--checksum", "--delete", staging+"/", source+"/")
 	if err != nil {

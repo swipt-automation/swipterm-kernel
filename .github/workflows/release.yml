@@ -16,15 +16,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    strategy:
-      matrix:
-        target:
-          - arm64-apple-macos14.0
-          - arm64-apple-ios15.0
-          - arm64-apple-ios15.0-simulator
+  release:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -54,30 +48,14 @@ jobs:
         run: brew install make lld
 
       - name: Build
-        run: go run . ${{ matrix.target }}
+        run: go run .
         working-directory: tools/swipterm
-
-      - name: Upload
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.target }}
-          path: tools/swipterm/build/kernel/${{ matrix.target }}
-          retention-days: 1
-
-  release:
-    needs: build
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - name: Download
-        uses: actions/download-artifact@v4
-        with:
-          path: kernel
 
       - name: Publish
         run: |
-          tar -czf kernel.tar.gz -C kernel .
-          gh release create "$VERSION" kernel.tar.gz --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes "kernel ${GITHUB_SHA::12}"
+          tar -czf kernel.tar.gz -C tools/swipterm/build/kernel .
+          gh release create "$VERSION" kernel.tar.gz \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes "kernel $(git rev-parse --short HEAD)"
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
