@@ -47,8 +47,11 @@ jobs:
       - name: Install Dependencies
         run: brew install make lld
 
-      - name: Build and publish
-        run: make -C tools/swipterm release
+      - name: Build
+        run: make -C tools/swipterm build
+
+      - name: Upload
+        run: make -C tools/swipterm upload
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
