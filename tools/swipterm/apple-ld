@@ -1,0 +1,10 @@
+#!/bin/bash
+ld=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld
+if [[ $1 == --version ]]; then
+    # Keep iDroid's startup messages out of Kconfig's linker identification.
+    exec "$IKERNEL" --root "$IDROID_ROOT" --panel-port 0 /bin/sh -c "exec $ld -v 2>&1"
+fi
+# iDroid forwards at most 63 arguments to the initial guest process.
+printf -v arguments '%q ' "$@"
+exec "$IKERNEL" --root "$IDROID_ROOT" --panel-port 0 /bin/bash -c \
+    "cd \"/work/workspace${PWD#"$GITHUB_WORKSPACE"}\" && exec $ld $arguments"

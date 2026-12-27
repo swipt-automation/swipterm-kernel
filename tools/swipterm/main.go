@@ -41,21 +41,23 @@ func build(targets []string) (err error) {
 	if err != nil {
 		return err
 	}
-	image := volume + ".sparseimage"
-	_, err = os.Stat(image)
-	if os.IsNotExist(err) {
-		err = run("hdiutil", "create", "-quiet", "-size", "12g", "-type", "SPARSE", "-fs", "Case-sensitive APFS", "-volname", "SwiptermKernel", image)
+	if runtime.GOOS == "darwin" {
+		image := volume + ".sparseimage"
+		_, err = os.Stat(image)
+		if os.IsNotExist(err) {
+			err = run("hdiutil", "create", "-quiet", "-size", "12g", "-type", "SPARSE", "-fs", "Case-sensitive APFS", "-volname", "SwiptermKernel", image)
+		}
+		if err != nil {
+			return err
+		}
+		err = run("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", volume, image)
+		if err != nil {
+			return err
+		}
+		defer func() {
+			err = E.Errors(err, run("hdiutil", "detach", "-quiet", volume))
+		}()
 	}
-	if err != nil {
-		return err
-	}
-	err = run("hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", volume, image)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		err = E.Errors(err, run("hdiutil", "detach", "-quiet", volume))
-	}()
 	tree := tree{source: filepath.Join(volume, "linux")}
 	tree.time, err = extractSource(tree.source)
 	if err != nil {
