@@ -1,8 +1,6 @@
 name: Release
 
 on:
-  push:
-    branches: [swipterm-6.12.y]
   workflow_dispatch:
     inputs:
       version:
@@ -11,21 +9,15 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
-  build:
-    strategy:
-      matrix:
-        target:
-          - arm64-apple-macos14.0
-          - arm64-apple-ios15.0
-          - arm64-apple-ios15.0-simulator
-    runs-on: ubuntu-24.04-arm
+  release:
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - name: Checkout
@@ -37,61 +29,26 @@ jobs:
           go-version-file: tools/swipterm/go.mod
           cache-dependency-path: tools/swipterm/go.sum
 
-      - name: Install build tools
+      - name: Select Xcode
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends clang-19 llvm-19 lld-19 flex bison bc
-          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
-          ln -s /usr/lib/llvm-19/bin/llvm-objdump "$RUNNER_TEMP/otool"
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-
-      - name: Set up Apple linker
-        id: xcode
-        uses: owngoal-dev/xcodebuild-linux-action-arm64@9330dd25b2eff6801d138036dacbc00ae6a6e3cd
-        with:
-          toolchain-sha256: c04a30720cd197c880d288b67346fccc023b634e8106d0053c4f115c22db745d
-          toolchain-extras-asset: ''
-          enable-network: 'false'
-
-      - name: Build
-        run: go run . "${{ matrix.target }}"
-        working-directory: tools/swipterm
-        env:
-          MAKEFLAGS: LLVM=1 LD=${{ github.workspace }}/tools/swipterm/apple-ld
-          IKERNEL: ${{ steps.xcode.outputs.ikernel }}
-          IDROID_ROOT: ${{ steps.xcode.outputs.root }}
-
-      - name: Upload
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.target }}
-          path: tools/swipterm/build/kernel/${{ matrix.target }}
-          retention-days: 1
-
-  release:
-    needs: build
-    runs-on: ubuntu-24.04-arm
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Download
-        uses: actions/download-artifact@v4
-        with:
-          path: kernel
-
-      - name: Publish
-        run: |
-          if [ -z "$VERSION" ]; then
-            BASE=$(make -s kernelversion)
-            LAST=$(git ls-remote --refs origin "refs/tags/$BASE-*" | sed -nE 's/^.*-([0-9]+)$/\1/p' | sort -n | tail -1)
-            VERSION=$BASE-$((${LAST:-0} + 1))
+          XCODE=$(
+            for app in /Applications/Xcode*.app; do
+              [ -L "$app" ] && continue
+              [[ "$(plutil -extract licenseType raw "$app/Contents/Resources/LicenseInfo.plist")" == *Beta* ]] && continue
+              printf '%s\t%s\n' "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/version.plist")" "$app"
+            done | sort -V | tail -1 | cut -f 2
+          )
+          if [ -z "$XCODE" ]; then
+            echo "no stable Xcode found" >&2
+            exit 1
           fi
-          tar -czf kernel.tar.gz -C kernel .
-          gh release create "$VERSION" kernel.tar.gz \
-            --target "$GITHUB_SHA" --title "$VERSION" --notes "kernel $(git rev-parse --short HEAD)"
+          sudo xcode-select --switch "$XCODE"
+
+      - name: Install Dependencies
+        run: brew install make lld
+
+      - name: Build and publish
+        run: make -C tools/swipterm release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
